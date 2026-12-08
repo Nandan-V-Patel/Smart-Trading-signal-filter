@@ -8,6 +8,10 @@ function isValidHttpUrl(u) {
     return /^https?:\/\/[^/\s]+/i.test(trimmed) && !trimmed.includes('null') && !trimmed.startsWith('file:');
 }
 
+function isLocalHost(host) {
+    return host === '127.0.0.1' || host === 'localhost';
+}
+
 function defaultApiBase() {
     const proto = window.location.protocol;
     if (proto === 'http:' || proto === 'https:') {
@@ -19,8 +23,7 @@ function defaultApiBase() {
 function initApiBase() {
     const saved = localStorage.getItem('sim_api_base');
     const host = window.location.hostname;
-    const isRemote = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
-        && host !== '127.0.0.1' && host !== 'localhost';
+    const isRemote = (window.location.protocol === 'http:' || window.location.protocol === 'https:') && !isLocalHost(host);
     const pointsLocal = typeof saved === 'string' && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(saved.trim());
     if (isValidHttpUrl(saved) && !(isRemote && pointsLocal)) {
         document.getElementById('api-base').value = saved.trim().replace(/\/+$/, '');
