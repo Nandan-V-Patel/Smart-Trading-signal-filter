@@ -10,8 +10,7 @@ function isValidHttpUrl(u) {
 
 function defaultApiBase() {
     const proto = window.location.protocol;
-    const host = window.location.hostname;
-    if ((proto === 'http:' || proto === 'https:') && (host === '127.0.0.1' || host === 'localhost')) {
+    if (proto === 'http:' || proto === 'https:') {
         return window.location.origin;
     }
     return 'http://127.0.0.1:8000';
@@ -19,7 +18,11 @@ function defaultApiBase() {
 
 function initApiBase() {
     const saved = localStorage.getItem('sim_api_base');
-    if (isValidHttpUrl(saved)) {
+    const host = window.location.hostname;
+    const isRemote = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
+        && host !== '127.0.0.1' && host !== 'localhost';
+    const pointsLocal = typeof saved === 'string' && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(saved.trim());
+    if (isValidHttpUrl(saved) && !(isRemote && pointsLocal)) {
         document.getElementById('api-base').value = saved.trim().replace(/\/+$/, '');
     } else {
         localStorage.removeItem('sim_api_base');
