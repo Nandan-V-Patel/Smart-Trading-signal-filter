@@ -8,3 +8,4 @@ backend/data/raw/
 backend/data-fetching/1s*/
 *.zip
 __pycache__/
+PRE_DEPLOY_AUDIT.md

@@ -1,0 +1,112 @@
+/* Sky-Blue Tinted Fintech & Quantitative Analytics Theme */
+:root {
+    --bg-sky: #EFF6FF;
+    --bg-sky-deep: #DBEAFE;
+    --bg-card: #FFFFFF;
+    --border-blue: #BFDBFE;
+    --border-slate: #CBD5E1;
+    --text-navy: #0F172A;
+    --text-slate: #334155;
+    --accent-blue: #2563EB;
+    --accent-emerald: #059669;
+    --accent-red: #DC2626;
+    --accent-amber: #D97706;
+}
+
+body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: linear-gradient(180deg, #E0F2FE 0%, #EFF6FF 28%, #F1F5F9 100%);
+    color: var(--text-navy);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Elevated Sky-Bordered Cards */
+.app-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-blue);
+    border-radius: 0.9rem;
+    box-shadow: 0 4px 14px -2px rgba(30, 58, 138, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+    transition: box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.app-card:hover {
+    box-shadow: 0 8px 20px -4px rgba(30, 58, 138, 0.09);
+}
+
+/* Plain-English Takeaway Callout Box */
+.takeaway-box {
+    background: linear-gradient(135deg, #EFF6FF 0%, #F0F9FF 100%);
+    border-left: 4px solid var(--accent-blue);
+    border-top: 1px solid #BFDBFE;
+    border-right: 1px solid #BFDBFE;
+    border-bottom: 1px solid #BFDBFE;
+    border-radius: 0.65rem;
+    padding: 0.85rem 1rem;
+}
+
+/* Custom Range Sliders */
+input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 5px;
+    background: #DBEAFE;
+    border-radius: 999px;
+    outline: none;
+    margin-top: 6px;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--accent-blue);
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 1px 4px rgba(30, 58, 138, 0.35);
+    cursor: pointer;
+    transition: transform 0.12s ease;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.18);
+}
+
+input[type="range"].slider-emerald::-webkit-slider-thumb {
+    background: var(--accent-emerald);
+}
+
+/* Interactive Hover-Uplift Legend Pills */
+.focus-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid #BFDBFE;
+    background: #F8FAFC;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.focus-pill:hover {
+    background: #EFF6FF;
+    border-color: #3B82F6;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.15);
+}
+
+details>summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+details>summary::-webkit-details-marker {
+    display: none;
+}
