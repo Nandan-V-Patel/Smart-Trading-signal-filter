@@ -3,3 +3,8 @@ backend/check_data.py
 backend/test_signals.py
 CHANGES_LOG.md
 BACKEND_HANDOFF.md
+backend/data/clean/
+backend/data/raw/
+backend/data-fetching/1s*/
+*.zip
+__pycache__/

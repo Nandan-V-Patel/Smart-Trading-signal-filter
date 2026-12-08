@@ -1,4 +1,0 @@
-symbol,duplicates_removed,bad_rows_removed,zero_volume_rows,rows,first,last,expected_rows,missing_rows,missing_pct,n_gaps,largest_gap_candles,extreme_moves,max_move_pct,months_unavailable,unavailable_list,checksum_failures,download_errors,verdict
-BTCUSDT,0,0,145341,2678400,2025-05-01 00:00,2025-05-31 23:59,2678400,0,0.0,0,0,0,0.26,0,,0,0,OK
-ETHUSDT,0,0,310490,2678400,2025-05-01 00:00,2025-05-31 23:59,2678400,0,0.0,0,0,0,0.63,0,,0,0,OK
-SOLUSDT,0,0,534173,2678400,2025-05-01 00:00,2025-05-31 23:59,2678400,0,0.0,0,0,0,0.52,0,,0,0,OK

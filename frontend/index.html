@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Constraint-Aware Signal Filter | Client Analysis & PoC</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #F8FAFC;
+            color: #0F172A;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen">
+    <!-- Top Bar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+        <div class="max-w-7xl mx-auto px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span
+                        class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-50 text-blue-700 border border-blue-200">AMCEC
+                        CSE • IEEE Research & PoC</span>
+                    <span id="conn-badge"
+                        class="px-2 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-600">Connecting...</span>
+                </div>
+                <h1 class="text-lg font-bold text-slate-900 mt-1">Smart Trading Signal Generator with Constraint-Aware
+                    Optimisation</h1>
+            </div>
+
+            <!-- Backend URL Connector + Navigation -->
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs">
+                    <span class="text-slate-500 font-medium mr-1.5">Engine URL:</span>
+                    <input id="api-base" type="text"
+                        class="bg-transparent text-slate-800 font-mono w-48 focus:outline-none" />
+                    <button onclick="reconnectApi()"
+                        class="ml-1.5 px-2 py-0.5 bg-blue-600 text-white rounded font-semibold hover:bg-blue-700">Connect</button>
+                </div>
+                <nav class="flex gap-1.5 bg-slate-100 p-1 rounded-lg">
+                    <button onclick="switchTab('sim')" id="tab-sim"
+                        class="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-white text-blue-700 shadow-sm">1.
+                        Client Constraint Analysis</button>
+                    <button onclick="switchTab('paper')" id="tab-paper"
+                        class="px-3.5 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900">2.
+                        18-Coin Paper & Sealed</button>
+                    <button onclick="switchTab('sys')" id="tab-sys"
+                        class="px-3.5 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900">3.
+                        Architecture & Health</button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-5 py-5">
+        <!-- TAB 1: CLIENT CONSTRAINT ANALYSIS -->
+        <section id="view-sim" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Left Controls (14 Sliders + 7 Presets) -->
+            <div class="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
+                <div>
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">7 Scenario Presets</h2>
+                        <span class="text-[11px] text-slate-400">One-click regime tests</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5 mt-2">
+                        <button onclick="applyPreset('no_edge')"
+                            class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-left">1.
+                            Real MA (No Edge)</button>
+                        <button onclick="applyPreset('sweet')"
+                            class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-blue-200 bg-blue-50 text-blue-800 text-left">2.
+                            Mixture Sweet Spot</button>
+                        <button onclick="applyPreset('breakeven')"
+                            class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-left">3.
+                            Break-Even (20 bps)</button>
+                        <button onclick="applyPreset('tight_rate')"
+                            class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-left">4.
+                            Tight Rate Cap (2/10s)</button>
+                        <button onclick="applyPreset('high_delay')"
+                            class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-left">5.
+                            High Delay (120s Lag)</button>
+                        <button onclick="applyPreset('crash')"
+                            class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-amber-200 bg-amber-50 text-amber-900 text-left">6.
+                            Oct 10 Crash (k=16)</button>
+                        <button onclick="applyPreset('high_loose')"
+                            class="col-span-2 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-left">7.
+                            Upper Boundary: High Edge + Binance Official Limits (50/10s)</button>
+                    </div>
+                </div>
+
+                <!-- Group A: Universe & Signal -->
+                <div class="border-t border-slate-100 pt-3 space-y-2.5">
+                    <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500">A. Universe & Signal
+                        Parameters</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <div class="flex justify-between text-xs font-medium"><span>Coins</span><span id="lbl-coins"
+                                    class="font-bold text-blue-700">18</span></div>
+                            <input id="n_coins" type="range" min="1" max="18" step="1" value="18" oninput="syncLabels()"
+                                class="w-full accent-blue-600">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs font-medium"><span>Window</span><span id="lbl-days"
+                                    class="font-bold text-blue-700">365d</span></div>
+                            <input id="days" type="range" min="90" max="730" step="90" value="365"
+                                oninput="syncLabels()" class="w-full accent-blue-600">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[11px] text-slate-600">MA Crossover</label>
+                            <select id="ma_pair"
+                                class="w-full mt-0.5 text-xs border border-slate-200 rounded-lg p-1.5 bg-white">
+                                <option value="10,30" selected>(10, 30) Fast</option>
+                                <option value="20,60">(20, 60) Medium</option>
+                                <option value="50,200">(50, 200) Slow</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] text-slate-600">Hold Horizon</label>
+                            <select id="hold_min"
+                                class="w-full mt-0.5 text-xs border border-slate-200 rounded-lg p-1.5 bg-white">
+                                <option value="5">5 min</option>
+                                <option value="15" selected>15 min</option>
+                                <option value="30">30 min</option>
+                                <option value="60">60 min</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Group B: Broker & Client Constraints -->
+                <div class="border-t border-slate-100 pt-3 space-y-2.5">
+                    <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500">B. Client & Broker
+                        Constraints</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <div class="flex justify-between text-xs font-medium"><span>Capital Cap</span><span
+                                    id="lbl-cap" class="font-bold text-blue-700">5 slots</span></div>
+                            <input id="max_open" type="range" min="1" max="18" step="1" value="5" oninput="syncLabels()"
+                                class="w-full accent-blue-600">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs font-medium"><span>Round-Trip Fee</span><span
+                                    id="lbl-fee" class="font-bold text-blue-700">20 bps</span></div>
+                            <input id="fee_rt_bps" type="range" min="0" max="40" step="2" value="20"
+                                oninput="syncLabels()" class="w-full accent-blue-600">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <div class="flex justify-between text-xs font-medium"><span>Base Delay</span><span
+                                    id="lbl-delay" class="font-bold text-blue-700">0 s</span></div>
+                            <input id="delay_base_sec" type="range" min="0" max="300" step="15" value="0"
+                                oninput="syncLabels()" class="w-full accent-blue-600">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs font-medium"><span>Jitter Median</span><span
+                                    id="lbl-jit" class="font-bold text-blue-700">0.5 s</span></div>
+                            <input id="jitter_median_sec" type="range" min="0.0" max="10.0" step="0.5" value="0.5"
+                                oninput="syncLabels()" class="w-full accent-blue-600">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <div class="flex justify-between text-xs font-medium"><span>Slippage k</span><span
+                                    id="lbl-k" class="font-bold text-blue-700">1.4</span></div>
+                            <input id="k_bps_sqrt_s" type="range" min="0.5" max="16.0" step="0.5" value="1.4"
+                                oninput="syncLabels()" class="w-full accent-blue-600">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs font-medium"><span>Rate Cap (/10s)</span><span
+                                    id="lbl-rate" class="font-bold text-blue-700">6</span></div>
+                            <input id="rate_limit" type="range" min="2" max="50" step="2" value="6"
+                                oninput="syncLabels()" class="w-full accent-blue-600">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="text-[11px] text-slate-600">Rate Policy</label>
+                            <select id="rate_policy"
+                                class="w-full mt-0.5 text-xs border border-slate-200 rounded-lg p-1.5 bg-white">
+                                <option value="drop" selected>Drop</option>
+                                <option value="retry">Retry</option>
+                            </select>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] font-medium mt-0.5"><span>Risk λ</span><span
+                                    id="lbl-lam" class="font-bold text-blue-700">0.5</span></div>
+                            <input id="lam" type="range" min="0.0" max="2.0" step="0.1" value="0.5"
+                                oninput="syncLabels()" class="w-full accent-blue-600 mt-1.5">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] font-medium mt-0.5"><span>Hurdle</span><span
+                                    id="lbl-hurdle" class="font-bold text-blue-700">0 bps</span></div>
+                            <input id="hurdle_bps" type="range" min="0" max="15" step="1" value="0"
+                                oninput="syncLabels()" class="w-full accent-blue-600 mt-1.5">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Group C: Synthetic Edge Testbed -->
+                <div class="border-t border-slate-100 pt-3 space-y-2.5">
+                    <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500">C. Synthetic Edge Overlay
+                        (Testbed)</h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[11px] text-slate-600">Edge Generator</label>
+                            <select id="edge_mode"
+                                class="w-full mt-0.5 text-xs border border-slate-200 rounded-lg p-1.5 bg-white">
+                                <option value="none">None (Real MA Only)</option>
+                                <option value="mixture" selected>Mixture Overlay</option>
+                                <option value="gaussian">Gaussian Overlay</option>
+                            </select>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] font-medium mt-0.5"><span>Edge Size</span><span
+                                    id="lbl-edge" class="font-bold text-emerald-700">35 bps</span></div>
+                            <input id="edge_bps" type="range" min="0" max="50" step="5" value="35"
+                                oninput="syncLabels()" class="w-full accent-emerald-600 mt-1.5">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <div class="flex justify-between text-xs font-medium"><span>Active Share</span><span
+                                    id="lbl-prob" class="font-bold text-emerald-700">20%</span></div>
+                            <input id="active_prob" type="range" min="0.05" max="1.0" step="0.05" value="0.20"
+                                oninput="syncLabels()" class="w-full accent-emerald-600">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs font-medium"><span>Skill Corr (ρ)</span><span
+                                    id="lbl-rho" class="font-bold text-emerald-700">0.75</span></div>
+                            <input id="rho" type="range" min="0.0" max="0.95" step="0.05" value="0.75"
+                                oninput="syncLabels()" class="w-full accent-emerald-600">
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="runSim()" id="btn-run"
+                    class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg shadow-sm transition">
+                    Run Client Constraint Analysis
+                </button>
+            </div>
+
+            <!-- Right Analysis Panel -->
+            <div class="lg:col-span-8 space-y-5">
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                    <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="text-[11px] text-slate-500 font-medium">Greedy Filter Net</div>
+                        <div id="kpi-greedy" class="text-lg font-bold text-emerald-600 mt-0.5">--</div>
+                        <div id="kpi-greedy-sub" class="text-[11px] text-slate-400">bps total</div>
+                    </div>
+                    <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="text-[11px] text-slate-500 font-medium">Send-All Baseline</div>
+                        <div id="kpi-all" class="text-lg font-bold text-red-600 mt-0.5">--</div>
+                        <div id="kpi-all-sub" class="text-[11px] text-slate-400">bps total</div>
+                    </div>
+                    <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="text-[11px] text-slate-500 font-medium">Loss Avoided / Gain</div>
+                        <div id="kpi-gain" class="text-lg font-bold text-blue-700 mt-0.5">--</div>
+                        <div class="text-[11px] text-slate-400">vs. send_all</div>
+                    </div>
+                    <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="text-[11px] text-slate-500 font-medium">Engine Compute</div>
+                        <div id="kpi-ms" class="text-lg font-bold text-slate-800 mt-0.5">--</div>
+                        <div id="kpi-sig" class="text-[11px] text-slate-400">18-coin local engine</div>
+                    </div>
+                </div>
+
+                <!-- Automated Plain-English Diagnostic Box -->
+                <div class="bg-white p-4 rounded-xl border border-blue-200 shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <span id="diag-regime"
+                            class="px-2.5 py-1 text-xs font-bold rounded-md bg-blue-50 text-blue-800">Evaluating...</span>
+                        <span id="diag-bottleneck" class="text-xs font-medium text-slate-600">Primary Bottleneck:
+                            --</span>
+                    </div>
+                    <ul id="diag-bullets" class="list-disc list-inside text-xs text-slate-700 space-y-1"></ul>
+                </div>
+
+                <!-- Two Charts Side-by-Side: Equity Curve + Signal Attrition Funnel -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="text-xs font-bold text-slate-800 mb-1">Cumulative Net Return Curve (bps)</h3>
+                        <p class="text-[11px] text-slate-400 mb-2">Out-of-sample equity trajectory across policies</p>
+                        <div id="equity-chart" class="w-full h-64"></div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="text-xs font-bold text-slate-800 mb-1">Signal Attrition & Rejection Breakdown</h3>
+                        <p class="text-[11px] text-slate-400 mb-2">Where incoming signals go under active constraints
+                        </p>
+                        <div id="funnel-chart" class="w-full h-64"></div>
+                    </div>
+                </div>
+
+                <!-- Scoreboard Table -->
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-4 py-2.5 border-b border-slate-100 flex justify-between items-center">
+                        <h3 class="text-xs font-bold text-slate-800">Policy Scoreboard (Identical Execution Noise)</h3>
+                        <span class="text-[11px] text-slate-500">All values in bps (1 bps = 0.01%)</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                                <tr>
+                                    <th class="px-3 py-2">Policy</th>
+                                    <th class="px-2.5 py-2 text-right">Skipped</th>
+                                    <th class="px-2.5 py-2 text-right">Rate Drop</th>
+                                    <th class="px-2.5 py-2 text-right">Cap Rej</th>
+                                    <th class="px-2.5 py-2 text-right">Filled</th>
+                                    <th class="px-2.5 py-2 text-right">Net/Tr</th>
+                                    <th class="px-2.5 py-2 text-right">Net Total</th>
+                                    <th class="px-2.5 py-2 text-right">Hit %</th>
+                                    <th class="px-3 py-2 text-right">Loss Avoided</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sim-tbody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: 18-COIN PAPER & SEALED RESULTS -->
+        <section id="view-paper" class="hidden space-y-5">
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900">18-Coin Full Dataset: Frozen Sealed Test Year (Dec
+                            2025 – Nov 2026)</h2>
+                        <p class="text-xs text-slate-500">One-shot pre-committed evaluation across all 18 USDT pairs (25
+                            Monte Carlo seeds)</p>
+                    </div>
+                    <span
+                        class="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Verified
+                        CSV Artifacts</span>
+                </div>
+                <div id="paper-chart" class="w-full h-72"></div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-4 py-2.5 border-b border-slate-100 font-bold text-xs text-slate-800">Frozen Sealed
+                        Test Year Table (sealed_final.csv)</div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                                <tr>
+                                    <th class="px-3 py-2">Scenario</th>
+                                    <th class="px-2.5 py-2">Policy</th>
+                                    <th class="px-2.5 py-2 text-right">Filled</th>
+                                    <th class="px-2.5 py-2 text-right">Net/Tr</th>
+                                    <th class="px-2.5 py-2 text-right">Net Total</th>
+                                    <th class="px-3 py-2 text-right">Loss Avoided</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sealed-tbody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-4 py-2.5 border-b border-slate-100 font-bold text-xs text-slate-800">Learn-Period
+                        Parameter Sweeps (sweeps.csv)</div>
+                    <div class="overflow-x-auto max-h-96">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                                <tr>
+                                    <th class="px-3 py-2">Sweep</th>
+                                    <th class="px-2.5 py-2">Param</th>
+                                    <th class="px-2.5 py-2">Policy</th>
+                                    <th class="px-2.5 py-2 text-right">Net Total</th>
+                                    <th class="px-3 py-2 text-right">Loss Avoided</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sweeps-tbody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: ARCHITECTURE & HEALTH -->
+        <section id="view-sys" class="hidden space-y-5">
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                <h2 class="text-sm font-bold text-slate-900 mb-3">Hybrid Split Architecture (Static Cloud UI + Local
+                    18-Coin Engine)</h2>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-3.5 text-xs">
+                    <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+                        <div class="font-bold text-blue-700 mb-1">1. Signal Replay Stream</div>
+                        <p class="text-slate-600">Chronological 1m OHLCV candles across 18 Binance USDT pairs. Strict
+                            causality: signal at candle <i>t</i> fills no earlier than <code>open(t+1+delay)</code>.</p>
+                    </div>
+                    <div class="p-3.5 rounded-lg bg-blue-50 border border-blue-200">
+                        <div class="font-bold text-blue-800 mb-1">2. Constraint-Aware Filter</div>
+                        <p class="text-slate-700">Calibrates gross skill on past folds only. Computes
+                            <code>v_i = μ_i - fee - λ·k·√δ</code> and allocates scarce rate &amp; capital slots
+                            greedily.</p>
+                    </div>
+                    <div class="p-3.5 rounded-lg bg-amber-50 border border-amber-200">
+                        <div class="font-bold text-amber-800 mb-1">3. Pretend Broker</div>
+                        <p class="text-slate-700">Simulates fixed delay + lognormal jitter, fixed 10s rate-limit windows
+                            (drop/retry), round-trip fees, and untradable-minute guards.</p>
+                    </div>
+                    <div class="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200">
+                        <div class="font-bold text-emerald-800 mb-1">4. Monte Carlo Scoreboard</div>
+                        <p class="text-slate-700">Evaluates all policies under common random numbers, reporting net
+                            return, hit rate, drawdown, and loss avoided vs. Send-All.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                <div class="flex justify-between items-center mb-3">
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900">Backend Engine Verification
+                            (<code>/api/health</code>)</h2>
+                        <p class="text-xs text-slate-500">Live diagnostic payload confirming 18-coin dataset and sealed
+                            cutoff guard</p>
+                    </div>
+                    <button onclick="checkHealth()"
+                        class="px-3.5 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-800">Refresh
+                        Health JSON</button>
+                </div>
+                <pre id="health-json"
+                    class="p-4 rounded-lg bg-slate-900 text-emerald-400 text-xs overflow-x-auto">Connecting to backend...</pre>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const defaultApi = (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')
+            ? window.location.origin
+            : 'http://127.0.0.1:8000';
+        document.getElementById('api-base').value = localStorage.getItem('sim_api_base') || defaultApi;
+
+        function apiBase() {
+            return document.getElementById('api-base').value.replace(/\/+$/, '');
+        }
+
+        async function reconnectApi() {
+            localStorage.setItem('sim_api_base', apiBase());
+            await checkHealth();
+            await runSim();
+        }
+
+        function switchTab(t) {
+            ['sim', 'paper', 'sys'].forEach(k => {
+                document.getElementById('view-' + k).classList.toggle('hidden', k !== t);
+                const btn = document.getElementById('tab-' + k);
+                btn.className = k === t
+                    ? 'px-3.5 py-1.5 text-xs font-semibold rounded-md bg-white text-blue-700 shadow-sm'
+                    : 'px-3.5 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900';
+            });
+            if (t === 'paper') loadPaperResults();
+            if (t === 'sys') checkHealth();
+        }
+
+        function syncLabels() {
+            document.getElementById('lbl-coins').textContent = document.getElementById('n_coins').value;
+            document.getElementById('lbl-days').textContent = document.getElementById('days').value + 'd';
+            document.getElementById('lbl-cap').textContent = document.getElementById('max_open').value + ' slots';
+            document.getElementById('lbl-fee').textContent = document.getElementById('fee_rt_bps').value + ' bps';
+            document.getElementById('lbl-delay').textContent = document.getElementById('delay_base_sec').value + ' s';
+            document.getElementById('lbl-jit').textContent = document.getElementById('jitter_median_sec').value + ' s';
+            document.getElementById('lbl-k').textContent = document.getElementById('k_bps_sqrt_s').value;
+            document.getElementById('lbl-rate').textContent = document.getElementById('rate_limit').value;
+            document.getElementById('lbl-lam').textContent = document.getElementById('lam').value;
+            document.getElementById('lbl-hurdle').textContent = document.getElementById('hurdle_bps').value + ' bps';
+            document.getElementById('lbl-edge').textContent = document.getElementById('edge_bps').value + ' bps';
+            document.getElementById('lbl-prob').textContent = Math.round(document.getElementById('active_prob').value * 100) + '%';
+            document.getElementById('lbl-rho').textContent = document.getElementById('rho').value;
+        }
+
+        function applyPreset(name) {
+            const set = (id, v) => { document.getElementById(id).value = v; };
+            set('n_coins', 18); set('days', 365); set('ma_pair', '10,30'); set('hold_min', 15);
+            set('jitter_median_sec', 0.5); set('rate_policy', 'drop'); set('lam', 0.5); set('hurdle_bps', 0);
+
+            if (name === 'no_edge') {
+                set('edge_mode', 'none'); set('edge_bps', 0); set('fee_rt_bps', 20); set('delay_base_sec', 0); set('k_bps_sqrt_s', 1.4); set('rate_limit', 6); set('max_open', 5);
+            } else if (name === 'sweet') {
+                set('edge_mode', 'mixture'); set('edge_bps', 35); set('active_prob', 0.20); set('rho', 0.75); set('fee_rt_bps', 20); set('delay_base_sec', 0); set('k_bps_sqrt_s', 1.4); set('rate_limit', 6); set('max_open', 5);
+            } else if (name === 'breakeven') {
+                set('edge_mode', 'gaussian'); set('edge_bps', 20); set('rho', 0.70); set('fee_rt_bps', 20); set('delay_base_sec', 0); set('k_bps_sqrt_s', 1.4); set('rate_limit', 6); set('max_open', 5);
+            } else if (name === 'tight_rate') {
+                set('edge_mode', 'mixture'); set('edge_bps', 35); set('active_prob', 0.20); set('rho', 0.75); set('fee_rt_bps', 20); set('delay_base_sec', 0); set('k_bps_sqrt_s', 1.4); set('rate_limit', 2); set('max_open', 5);
+            } else if (name === 'high_delay') {
+                set('edge_mode', 'mixture'); set('edge_bps', 35); set('active_prob', 0.20); set('rho', 0.75); set('fee_rt_bps', 20); set('delay_base_sec', 120); set('k_bps_sqrt_s', 1.4); set('rate_limit', 6); set('max_open', 5);
+            } else if (name === 'crash') {
+                set('edge_mode', 'mixture'); set('edge_bps', 35); set('active_prob', 0.20); set('rho', 0.75); set('fee_rt_bps', 20); set('delay_base_sec', 0); set('k_bps_sqrt_s', 16.0); set('rate_limit', 6); set('max_open', 5);
+            } else if (name === 'high_loose') {
+                set('edge_mode', 'mixture'); set('edge_bps', 45); set('active_prob', 0.80); set('rho', 0.75); set('fee_rt_bps', 10); set('delay_base_sec', 0); set('k_bps_sqrt_s', 1.4); set('rate_limit', 50); set('max_open', 18);
+            }
+            syncLabels();
+            runSim();
+        }
+
+        async function runSim() {
+            const btn = document.getElementById('btn-run');
+            btn.textContent = 'Running 18-Coin Simulation...';
+            const [fast, slow] = document.getElementById('ma_pair').value.split(',').map(Number);
+            const payload = {
+                n_coins: Number(document.getElementById('n_coins').value),
+                days: Number(document.getElementById('days').value),
+                fast, slow,
+                hold_min: Number(document.getElementById('hold_min').value),
+                max_open: Number(document.getElementById('max_open').value),
+                fee_rt_bps: Number(document.getElementById('fee_rt_bps').value),
+                delay_base_sec: Number(document.getElementById('delay_base_sec').value),
+                jitter_median_sec: Number(document.getElementById('jitter_median_sec').value),
+                k_bps_sqrt_s: Number(document.getElementById('k_bps_sqrt_s').value),
+                rate_limit: Number(document.getElementById('rate_limit').value),
+                rate_policy: document.getElementById('rate_policy').value,
+                lam: Number(document.getElementById('lam').value),
+                hurdle_bps: Number(document.getElementById('hurdle_bps').value),
+                edge_mode: document.getElementById('edge_mode').value,
+                edge_bps: Number(document.getElementById('edge_bps').value),
+                active_prob: Number(document.getElementById('active_prob').value),
+                rho: Number(document.getElementById('rho').value),
+            };
+            try {
+                const res = await fetch(apiBase() + '/api/simulate', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                btn.textContent = 'Run Client Constraint Analysis';
+
+                const byPol = Object.fromEntries(data.table.map(r => [r.label, r]));
+                const g = byPol['greedy_filter'], a = byPol['send_all'];
+                document.getElementById('kpi-greedy').textContent = (g.net_total >= 0 ? '+' : '') + g.net_total.toLocaleString() + ' bps';
+                document.getElementById('kpi-greedy-sub').textContent = `${g.filled.toLocaleString()} filled • ${g.hit_rate}% hit`;
+                document.getElementById('kpi-all').textContent = (a.net_total >= 0 ? '+' : '') + a.net_total.toLocaleString() + ' bps';
+                document.getElementById('kpi-all-sub').textContent = `${a.filled.toLocaleString()} filled • ${a.hit_rate}% hit`;
+                document.getElementById('kpi-gain').textContent = (g.loss_avoided >= 0 ? '+' : '') + g.loss_avoided.toLocaleString() + ' bps';
+                document.getElementById('kpi-ms').textContent = data.elapsed_ms + ' ms';
+                document.getElementById('kpi-sig').textContent = `${data.coins_used.length} coins • ${data.eval_signals.toLocaleString()} signals`;
+
+                // Diagnostic box
+                document.getElementById('diag-regime').textContent = data.diagnostic.regime;
+                document.getElementById('diag-bottleneck').textContent = 'Bottleneck: ' + data.diagnostic.bottleneck;
+                document.getElementById('diag-bullets').innerHTML = data.diagnostic.bullets.map(b => `<li>${b}</li>`).join('');
+
+                // Equity curve
+                const colors = { greedy_filter: '#059669', naive_filter: '#2563EB', top_n: '#D97706', send_all: '#DC2626' };
+                const names = { greedy_filter: 'Greedy Filter', naive_filter: 'Naive Filter', top_n: 'Top-N', send_all: 'Send-All' };
+                const traces = Object.keys(colors).map(k => ({
+                    x: data.curves[k].days, y: data.curves[k].cum_bps, name: names[k], mode: 'lines',
+                    line: { color: colors[k], width: k === 'greedy_filter' ? 3 : 2, dash: k === 'naive_filter' ? 'dot' : 'solid' }
+                }));
+                Plotly.newPlot('equity-chart', traces, {
+                    margin: { t: 8, r: 15, l: 55, b: 38 }, paper_bgcolor: '#FFFFFF', plot_bgcolor: '#F8FAFC',
+                    xaxis: { title: 'Out-of-Sample Days', gridcolor: '#E2E8F0' },
+                    yaxis: { title: 'Net Return (bps)', gridcolor: '#E2E8F0' },
+                    legend: { orientation: 'h', y: 1.15, font: { size: 10 } }
+                }, { responsive: true, displayModeBar: false });
+
+                // Signal Attrition Funnel (Stacked Bar)
+                const polLabels = data.table.map(r => r.label);
+                const funnelTraces = [
+                    { x: polLabels, y: data.table.map(r => r.filled), name: 'Filled', type: 'bar', marker: { color: '#059669' } },
+                    { x: polLabels, y: data.table.map(r => r.skipped_filter), name: 'Skipped by Filter', type: 'bar', marker: { color: '#2563EB' } },
+                    { x: polLabels, y: data.table.map(r => r.dropped_rate), name: 'Dropped (Rate Cap)', type: 'bar', marker: { color: '#DC2626' } },
+                    { x: polLabels, y: data.table.map(r => r.rej_capital), name: 'Blocked (Capital Cap)', type: 'bar', marker: { color: '#D97706' } },
+                ];
+                Plotly.newPlot('funnel-chart', funnelTraces, {
+                    barmode: 'stack', margin: { t: 8, r: 15, l: 55, b: 38 }, paper_bgcolor: '#FFFFFF', plot_bgcolor: '#F8FAFC',
+                    yaxis: { title: 'Signal Count', gridcolor: '#E2E8F0' },
+                    legend: { orientation: 'h', y: 1.15, font: { size: 10 } }
+                }, { responsive: true, displayModeBar: false });
+
+                // Scoreboard table
+                document.getElementById('sim-tbody').innerHTML = data.table.map(r => `
+          <tr class="${r.label === 'greedy_filter' ? 'bg-emerald-50/70 font-semibold' : ''}">
+            <td class="px-3 py-2 font-mono">${r.label}</td>
+            <td class="px-2.5 py-2 text-right">${r.skipped_filter.toLocaleString()}</td>
+            <td class="px-2.5 py-2 text-right">${r.dropped_rate.toLocaleString()}</td>
+            <td class="px-2.5 py-2 text-right">${r.rej_capital.toLocaleString()}</td>
+            <td class="px-2.5 py-2 text-right">${r.filled.toLocaleString()}</td>
+            <td class="px-2.5 py-2 text-right">${r.net_per_trade.toFixed(2)}</td>
+            <td class="px-2.5 py-2 text-right ${r.net_total >= 0 ? 'text-emerald-700' : 'text-red-600'}">${r.net_total.toLocaleString()}</td>
+            <td class="px-2.5 py-2 text-right">${r.hit_rate}%</td>
+            <td class="px-3 py-2 text-right text-blue-700">${(r.loss_avoided >= 0 ? '+' : '') + r.loss_avoided.toLocaleString()}</td>
+          </tr>`).join('');
+            } catch (err) {
+                btn.textContent = 'Run Client Constraint Analysis';
+                document.getElementById('diag-regime').textContent = 'Backend Disconnected';
+                document.getElementById('diag-bullets').innerHTML = `<li>Could not reach <code>${apiBase()}</code>. Start Uvicorn locally or paste your tunnel HTTPS URL in the top bar.</li>`;
+            }
+        }
+
+        async function loadPaperResults() {
+            const res = await fetch(apiBase() + '/api/results');
+            const d = await res.json();
+            if (d.sealed && d.sealed.length) {
+                const scens = [...new Set(d.sealed.map(r => r.scenario))];
+                const pols = ['send_all', 'top_n', 'greedy_filter'];
+                const pColors = { send_all: '#DC2626', top_n: '#D97706', greedy_filter: '#059669' };
+                const traces = pols.map(p => ({
+                    x: scens,
+                    y: scens.map(s => (d.sealed.find(r => r.scenario === s && r.policy === p) || {}).net_total_mean || 0),
+                    name: p, type: 'bar', marker: { color: pColors[p] }
+                }));
+                Plotly.newPlot('paper-chart', traces, {
+                    barmode: 'group', margin: { t: 15, r: 20, l: 70, b: 45 },
+                    paper_bgcolor: '#FFFFFF', plot_bgcolor: '#F8FAFC',
+                    yaxis: { title: 'Mean Net Total (bps)', gridcolor: '#E2E8F0' }
+                }, { responsive: true, displayModeBar: false });
+
+                document.getElementById('sealed-tbody').innerHTML = d.sealed.map(r => `
+          <tr class="${r.policy === 'greedy_filter' ? 'bg-emerald-50/70 font-semibold' : ''}">
+            <td class="px-3 py-1.5">${r.scenario}</td><td class="px-2.5 py-1.5 font-mono">${r.policy}</td>
+            <td class="px-2.5 py-1.5 text-right">${Math.round(r.filled_mean).toLocaleString()}</td>
+            <td class="px-2.5 py-1.5 text-right">${Number(r.net_pt_mean).toFixed(1)}</td>
+            <td class="px-2.5 py-1.5 text-right">${Math.round(r.net_total_mean).toLocaleString()}</td>
+            <td class="px-3 py-1.5 text-right text-blue-700">${Math.round(r.loss_avoided_mean).toLocaleString()}</td>
+          </tr>`).join('');
+            }
+            if (d.sweeps && d.sweeps.length) {
+                document.getElementById('sweeps-tbody').innerHTML = d.sweeps.filter(r => ['send_all', 'top_n', 'greedy_filter'].includes(r.policy)).map(r => `
+          <tr class="${r.policy === 'greedy_filter' ? 'bg-emerald-50/70 font-semibold' : ''}">
+            <td class="px-3 py-1.5">${r.sweep}</td><td class="px-2.5 py-1.5">${r.param}</td><td class="px-2.5 py-1.5 font-mono">${r.policy}</td>
+            <td class="px-2.5 py-1.5 text-right">${Math.round(r.net_total_mean).toLocaleString()}</td>
+            <td class="px-3 py-1.5 text-right text-blue-700">${Math.round(r.loss_avoided_mean).toLocaleString()}</td>
+          </tr>`).join('');
+            }
+        }
+
+        async function checkHealth() {
+            const badge = document.getElementById('conn-badge');
+            try {
+                const res = await fetch(apiBase() + '/api/health');
+                const data = await res.json();
+                badge.textContent = `Connected (${data.loaded_coins_count} coins)`;
+                badge.className = 'px-2 py-0.5 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+                document.getElementById('health-json').textContent = JSON.stringify(data, null, 2);
+            } catch (e) {
+                badge.textContent = 'Offline (Start Local Backend)';
+                badge.className = 'px-2 py-0.5 text-xs font-semibold rounded-full bg-red-50 text-red-700 border border-red-200';
+                document.getElementById('health-json').textContent = 'Failed to reach ' + apiBase() + '/api/health';
+            }
+        }
+
+        syncLabels();
+        checkHealth();
+        runSim();
+    </script>
+</body>
+
+</html>
